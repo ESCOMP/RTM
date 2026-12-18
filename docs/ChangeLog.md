@@ -1,5 +1,16 @@
 <hr>
 
+# Tag name:  rtm1_0_91
+### Originator(s): jiang-zhu slevis
+### Date: Fri Dec 18 01:57:55 PM MST 2026
+### One-line Summary: Import glc runoff (Fgrg_rofl, Fgrg_rofi) so it is not dropped when ROF = RTM
+
+Resolves ESCOMP/RTM#52 Route new GLC runoff fluxes, or at least ensure that they're zero for now
+
+PR ESCOMP/RTM#70
+
+<hr>
+
 # Tag name:  rtm1_0_90
 ### Originator(s): slevis
 ### Date: Oct 09, 2026

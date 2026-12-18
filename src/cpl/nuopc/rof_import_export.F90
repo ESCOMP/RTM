@@ -104,6 +104,10 @@ contains
     call fldlist_add(fldsToRof_num, fldsToRof, 'Flrl_rofsub')
     call fldlist_add(fldsToRof_num, fldsToRof, 'Flrl_rofi')
     call fldlist_add(fldsToRof_num, fldsToRof, 'Flrl_irrig')
+    ! Runoff from glc, e.g. the DGLC noevolve net SMB (Fgrg_rofi).
+    ! Without these, CMEPS has nowhere to send glc runoff when ROF = RTM and it is dropped.
+    call fldlist_add(fldsToRof_num, fldsToRof, 'Fgrg_rofl')
+    call fldlist_add(fldsToRof_num, fldsToRof, 'Fgrg_rofi')
 
     do n = 1,fldsToRof_num
        call NUOPC_Advertise(importState, standardName=fldsToRof(n)%stdname, &
@@ -238,6 +242,7 @@ contains
     integer           :: begr, endr
     integer           :: nliq, nfrz
     real(r8), pointer :: temp(:,:)
+    type(ESMF_StateItem_Flag) :: itemType
     character(len=*), parameter :: subname='(rof_import_export:import_fields)'
     !---------------------------------------------------------------------------
 
@@ -286,6 +291,28 @@ contains
     call state_getimport(importState, 'Flrl_rofi', begr, endr, runoff%area, output=totrunin(:,nfrz), do_area_correction=.true., rc=rc)
     if (ChkErr(rc,__LINE__,u_FILE_u)) return
 
+    ! Add glc liquid and ice runoff to the LIQ and ICE tracers.
+    ! Fields are absent (removed in fldlist_realize) when there is no glc component.
+    ! Negative values (net ablation in DGLC noevolve) are kept: they balance the CLM glacier
+    ! melt water that already reaches RTM, and as ICE they also return the latent heat.
+    call ESMF_StateGet(importState, itemName='Fgrg_rofl', itemType=itemType, rc=rc)
+    if (ChkErr(rc,__LINE__,u_FILE_u)) return
+    if (itemType /= ESMF_STATEITEM_NOTFOUND) then
+       call state_getimport(importState, 'Fgrg_rofl', begr, endr, runoff%area, output=temp(:,1), do_area_correction=.true., rc=rc)
+       if (ChkErr(rc,__LINE__,u_FILE_u)) return
+       do n = begr,endr
+          totrunin(n,nliq) = totrunin(n,nliq) + temp(n,1)
+       enddo
+    end if
+    call ESMF_StateGet(importState, itemName='Fgrg_rofi', itemType=itemType, rc=rc)
+    if (ChkErr(rc,__LINE__,u_FILE_u)) return
+    if (itemType /= ESMF_STATEITEM_NOTFOUND) then
+       call state_getimport(importState, 'Fgrg_rofi', begr, endr, runoff%area, output=temp(:,1), do_area_correction=.true., rc=rc)
+       if (ChkErr(rc,__LINE__,u_FILE_u)) return
+       do n = begr,endr
+          totrunin(n,nfrz) = totrunin(n,nfrz) + temp(n,1)
+       enddo
+    end if
 
     ! convert to mm/s for rtmmod
     do n = begr,endr
